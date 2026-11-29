@@ -1,45 +1,29 @@
 
+"use client";
+
+import { useState } from "react";
+import { BrainCircuit } from "lucide-react";
+
 import DashboardLayout from "@/components/layout/DashboardLayout";
-
-import {
-  BrainCircuit,
-  ChartColumn,
-  Users,
-  TrendingUp,
-  ShoppingCart,
-} from "lucide-react";
-
-const suggestions = [
-  {
-    icon: ChartColumn,
-    title: "Product revenue",
-    question: "Show total revenue for each product",
-  },
-  {
-    icon: Users,
-    title: "Top customers",
-    question: "Who are the highest spending customers?",
-  },
-  {
-    icon: TrendingUp,
-    title: "Monthly sales",
-    question: "Show total revenue by month",
-  },
-  {
-    icon: ShoppingCart,
-    title: "Order analysis",
-    question: "What is the average order value?",
-  },
-];
+import QueryInput from "@/components/query/QueryInput";
+import QuerySuggestions from "@/components/query/QuerySuggestions";
+import { useQuery } from "@/hooks/useQuery";
 
 export default function Home() {
+  const [question, setQuestion] = useState("");
+
+  const {
+    result,
+    loading,
+    error,
+    runQuery,
+  } = useQuery();
+
   return (
     <DashboardLayout>
-
       <div className="mx-auto max-w-3xl pt-12">
 
         <div className="text-center">
-
           <BrainCircuit
             size={56}
             className="mx-auto text-indigo-400"
@@ -53,52 +37,59 @@ export default function Home() {
             Ask questions in natural language and
             turn your database into actionable insights.
           </p>
-
         </div>
 
-        <div className="mt-10 rounded-xl border border-slate-800 bg-slate-900 p-4">
-
-          <textarea
-            disabled
-            placeholder="Ask anything about your database..."
-            className="min-h-24 w-full resize-none bg-transparent outline-none"
+        <div className="mt-10">
+          <QueryInput
+            question={question}
+            loading={loading}
+            onChange={setQuestion}
+            onSubmit={() => runQuery(question)}
           />
-
         </div>
 
-        <h2 className="mb-4 mt-10 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Try asking
-        </h2>
+        {!result && !loading && (
+          <div className="mt-10">
+            <QuerySuggestions
+              onSelect={setQuestion}
+              disabled={loading}
+            />
+          </div>
+        )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        {loading && (
+          <div
+            role="status"
+            className="mt-8 text-sm text-slate-400"
+          >
+            Processing your question...
+          </div>
+        )}
 
-          {suggestions.map((item) => (
-            <button
-              key={item.title}
-              disabled
-              className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-left"
-            >
+        {error && (
+          <div
+            role="alert"
+            className="mt-8 rounded-lg border border-red-900 bg-red-950/30 p-4 text-red-400"
+          >
+            {error}
+          </div>
+        )}
 
-              <item.icon
-                size={24}
-                className="text-indigo-400"
-              />
+        {result && (
+          <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
 
-              <h3 className="mt-4 font-medium">
-                {item.title}
-              </h3>
+            <h2 className="mb-4 font-semibold">
+              Query response
+            </h2>
 
-              <p className="mt-2 text-sm text-slate-400">
-                {item.question}
-              </p>
+            <pre className="overflow-x-auto text-xs text-slate-300">
+              {JSON.stringify(result, null, 2)}
+            </pre>
 
-            </button>
-          ))}
-
-        </div>
+          </div>
+        )}
 
       </div>
-
     </DashboardLayout>
   );
 }
