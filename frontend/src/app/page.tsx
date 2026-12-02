@@ -3,11 +3,12 @@
 
 import { useState } from "react";
 import { BrainCircuit } from "lucide-react";
-
+import ResultsTable from "@/components/results/ResultsTable";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import QueryInput from "@/components/query/QueryInput";
 import QuerySuggestions from "@/components/query/QuerySuggestions";
 import { useQuery } from "@/hooks/useQuery";
+
 
 export default function Home() {
   const [question, setQuestion] = useState("");
@@ -75,19 +76,32 @@ export default function Home() {
           </div>
         )}
 
-        {result && (
-          <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
+    
+{result && (
+  <div className="mt-8 space-y-6">
 
-            <h2 className="mb-4 font-semibold">
-              Query response
-            </h2>
+    {result.status === "success" ? (
+      <ResultsTable
+        data={result.data}
+        truncated={result.truncated}
+      />
+    ) : (
+      <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
 
-            <pre className="overflow-x-auto text-xs text-slate-300">
-              {JSON.stringify(result, null, 2)}
-            </pre>
+        <h2 className="font-medium capitalize">
+          {result.status.replace(/_/g, " ")}
+        </h2>
 
-          </div>
-        )}
+        <p className="mt-2 text-sm text-slate-400">
+          {result.message || "Unable to complete the query."}
+        </p>
+
+      </div>
+    )}
+
+  </div>
+)}
+
 
       </div>
     </DashboardLayout>
