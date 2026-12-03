@@ -52,8 +52,9 @@ def test_successful_query(mock_process):
     assert data["self_corrected"] is False
 
     mock_process.assert_called_once_with(
-        "Show all customers"
-    )
+    question="Show all customers",
+    connection_id="demo",
+)
 
 
 

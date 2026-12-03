@@ -57,6 +57,24 @@ def interpret_results(
         - Use none if visualization is unnecessary.
         - Never assume currencies, units, or measurement
           types unless explicitly provided in the context.
+
+        Visualization preferences:
+
+        - Check whether the original user question
+        explicitly requests a chart type.
+
+        - Respect the requested chart type when it is
+        supported and appropriate for the returned data.
+
+        - Supported chart types are bar, line, pie, and table.
+
+        - If the requested chart is unsuitable,
+        recommend a more appropriate chart type.
+
+        - If no chart is requested, select the most
+        appropriate visualization automatically.
+
+        - Never modify or invent data to make a chart possible.
         """,
         input=json.dumps(context, default=str),
         text_format=InterpretationResponse

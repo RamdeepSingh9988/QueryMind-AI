@@ -9,10 +9,12 @@ from backend.sql_generator import SQLResponse
 def correct_sql(
     question: str,
     failed_sql: str,
-    error_type: str
+    error_type: str,
+    schema: dict | None = None,
 ) -> SQLResponse:
 
-    schema = get_full_schema()
+    if schema is None:
+        schema = get_full_schema()
 
     context = {
         "question": question,

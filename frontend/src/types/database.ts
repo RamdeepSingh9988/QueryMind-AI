@@ -15,3 +15,15 @@ export interface DatabaseSchema {
   tables: Record<string, DatabaseColumn[]>;
   relationships: DatabaseRelationship[];
 }
+
+export interface DatabaseInfo {
+  id: string;
+  name: string;
+  database_type: "postgresql";
+  allowed_schemas: string[];
+}
+
+export interface DatabaseConnectionRequest {
+  name: string;
+  connection_url: string;
+}

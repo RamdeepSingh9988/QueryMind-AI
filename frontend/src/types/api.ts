@@ -15,6 +15,7 @@ export type ChartType =
 
 export interface QueryRequest {
   question: string;
+    connection_id: string;
 }
 
 export interface Interpretation {
@@ -27,6 +28,7 @@ export interface QueryResponse {
   status: QueryStatus;
   question: string;
   message: string | null;
+  connection_id: string;
 
   sql: string | null;
   original_sql: string | null;

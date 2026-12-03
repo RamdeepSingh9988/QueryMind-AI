@@ -4,6 +4,14 @@ from unittest.mock import patch
 
 from backend.orchestrator import process_question
 from backend.sql_generator import SQLResponse
+from unittest.mock import patch
+
+from backend.orchestrator import process_question
+from backend.sql_generator import SQLResponse
+from backend.database.connection_manager import (
+    connection_manager,
+)
+from unittest.mock import patch, ANY
 
 @pytest.fixture(autouse=True)
 def mock_interpreter():
@@ -43,7 +51,7 @@ def test_sql_self_correction(
 
     # Run the complete workflow
     result = process_question(
-        "Show me all customer emails"
+        "Show all customer emails"
     )
 
     # Verify the result
@@ -64,9 +72,10 @@ def test_sql_self_correction(
     mock_generate.assert_called_once()
 
     mock_correct.assert_called_once_with(
-        question="Show me all customer emails",
+        question="Show all customer emails",
         failed_sql="SELECT email_address FROM customers;",
-        error_type="Undefined column"
+        error_type="Undefined column",
+        schema=ANY,
     )
 
 
@@ -255,3 +264,104 @@ def test_interpretation_failure(
     assert result["interpretation_status"] == "error"
 
     mock_interpreter.assert_called_once()
+
+
+
+
+def test_database_context_consistency():
+
+    connection = connection_manager.get_connection(
+        "demo"
+    )
+
+    schema = {
+        "tables": {
+            "customers": [
+                {"name": "email", "type": "text"}
+            ]
+        },
+        "relationships": [],
+    }
+
+    with (
+        patch(
+            "backend.orchestrator.get_full_schema"
+        ) as mock_schema,
+
+        patch(
+            "backend.orchestrator.generate_sql"
+        ) as mock_generator,
+
+        patch(
+            "backend.orchestrator.execute_sql"
+        ) as mock_executor,
+
+        patch(
+            "backend.orchestrator.correct_sql"
+        ) as mock_corrector,
+
+        patch(
+            "backend.orchestrator.enrich_result",
+            side_effect=lambda result: result,
+        ),
+    ):
+
+        mock_schema.return_value = schema
+
+        mock_generator.return_value = SQLResponse(
+            status="success",
+            sql="SELECT email_address FROM customers",
+            message=None,
+        )
+
+        mock_executor.side_effect = [
+            {
+                "status": "error",
+                "error_type": "Undefined column",
+                "retryable": True,
+                "data": [],
+            },
+            {
+                "status": "success",
+                "data": [{"email": "alice@example.com"}],
+                "row_count": 1,
+            },
+        ]
+
+        mock_corrector.return_value = SQLResponse(
+            status="success",
+            sql="SELECT email FROM customers",
+            message=None,
+        )
+
+        result = process_question(
+            question="Show customer emails",
+            connection_id="demo",
+        )
+
+        assert result["status"] == "success"
+        assert result["self_corrected"] is True
+        assert result["retry_count"] == 1
+        assert result["connection_id"] == "demo"
+
+        mock_schema.assert_called_once_with(connection)
+
+        mock_generator.assert_called_once_with(
+            question="Show customer emails",
+            schema=ANY,
+        )
+
+        mock_corrector.assert_called_once_with(
+            question="Show customer emails",
+            failed_sql="SELECT email_address FROM customers",
+            error_type="Undefined column",
+            schema=schema,
+        )
+
+        assert mock_executor.call_count == 2
+
+        for call in mock_executor.call_args_list:
+
+            assert call.kwargs["connection"] is connection
+
+            assert call.kwargs["schema"] is schema

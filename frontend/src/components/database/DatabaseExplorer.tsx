@@ -10,9 +10,19 @@ import {
 import { useDatabaseSchema } from "@/hooks/useDatabaseSchema";
 import DatabaseTable from "./DatabaseTable";
 
-export default function DatabaseExplorer() {
-  const { schema, loading, error } =
-    useDatabaseSchema();
+interface DatabaseExplorerProps {
+  connectionId: string;
+}
+
+export default function DatabaseExplorer({
+  connectionId,
+}: DatabaseExplorerProps) {
+
+  const {
+    schema,
+    loading,
+    error,
+  } = useDatabaseSchema(connectionId);
 
   if (loading) {
     return (

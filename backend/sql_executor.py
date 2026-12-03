@@ -1,37 +1,56 @@
-import os
+
 import psycopg
 
-from dotenv import load_dotenv
-from psycopg.rows import dict_row
+from backend.database.connection import create_connection
+
+from backend.database.models import DatabaseConnection
+
+from backend.database.connection_manager import (
+    connection_manager,
+)
+
+from backend.schema_discovery import get_full_schema
+
 from backend.sql_validator import validate_sql
 
-load_dotenv()
-
-DATABASE_URL = os.getenv("DATABASE_URL")
 
 MAX_ROWS = 100
+
 QUERY_TIMEOUT_MS = 5000
 
 
-def execute_sql(sql: str) -> dict:
+def execute_sql(
+    sql: str,
+    connection: DatabaseConnection | None = None,
+    schema: dict | None = None,
+) -> dict:
 
-    valid, message = validate_sql(sql)
-
-    if not valid:
-        return {
-            "status": "rejected",
-            "message": message,
-            "data": []
-        }
+    if connection is None:
+        connection = connection_manager.get_connection("demo")
 
     try:
-        with psycopg.connect(
-            DATABASE_URL,
-            row_factory=dict_row,
-            connect_timeout=5
-        ) as conn:
 
-            conn.read_only = True
+        if schema is None:
+            schema = get_full_schema(connection)
+
+        allowed_tables = set(schema["tables"].keys())
+
+        allowed_schemas = {"public"}
+
+        valid, message = validate_sql(
+            sql=sql,
+            allowed_tables=allowed_tables,
+            allowed_schemas=allowed_schemas,
+        )
+
+        if not valid:
+            return {
+                "status": "rejected",
+                "message": message,
+                "data": [],
+            }
+
+        with create_connection(connection) as conn:
 
             with conn.cursor() as cursor:
 
@@ -52,10 +71,9 @@ def execute_sql(sql: str) -> dict:
                     "message": "Query executed successfully",
                     "data": rows[:MAX_ROWS],
                     "row_count": min(len(rows), MAX_ROWS),
-                    "truncated": len(rows) > MAX_ROWS
+                    "truncated": len(rows) > MAX_ROWS,
                 }
 
-   
     except psycopg.Error as error:
 
         error_code = error.sqlstate
@@ -74,22 +92,8 @@ def execute_sql(sql: str) -> dict:
             "error_code": error_code,
             "error_type": recoverable_errors.get(
                 error_code,
-                "Database error"
+                "Database error",
             ),
             "retryable": error_code in recoverable_errors,
-            "data": []
+            "data": [],
         }
-
-
-
-if __name__ == "__main__":
-
-    queries = [
-        "SELECT name FROM customers;",
-        "SELECT phone_number FROM customers;",
-        "DELETE FROM customers;",
-    ]
-
-    for query in queries:
-        print("\nSQL:", query)
-        print(execute_sql(query))

@@ -2,37 +2,61 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
 import { getDatabaseSchema } from "@/lib/api";
+
 import type { DatabaseSchema } from "@/types/database";
 
-export function useDatabaseSchema() {
-  const [schema, setSchema] =
-    useState<DatabaseSchema | null>(null);
 
-  const [loading, setLoading] = useState(true);
+interface SchemaState {
+  connectionId: string;
+  schema: DatabaseSchema | null;
+  error: string | null;
+}
 
-  const [error, setError] =
-    useState<string | null>(null);
+
+export function useDatabaseSchema(
+  connectionId: string = "demo"
+) {
+
+  const [state, setState] =
+    useState<SchemaState | null>(null);
+
 
   useEffect(() => {
+
     let active = true;
 
     async function loadSchema() {
-      try {
-        const response = await getDatabaseSchema();
 
-        if (active) {
-          setSchema(response);
-        }
-      } catch {
-        if (active) {
-          setError("Unable to load database schema");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+      try {
+
+        const response =
+          await getDatabaseSchema(connectionId);
+
+        if (!active) return;
+
+        setState({
+          connectionId,
+          schema: response,
+          error: null,
+        });
+
+      } catch (error) {
+
+        if (!active) return;
+
+        setState({
+          connectionId,
+          schema: null,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Unable to load database schema",
+        });
+
       }
+
     }
 
     loadSchema();
@@ -40,11 +64,18 @@ export function useDatabaseSchema() {
     return () => {
       active = false;
     };
-  }, []);
+
+  }, [connectionId]);
+
+
+  const isCurrent =
+    state?.connectionId === connectionId;
+
 
   return {
-    schema,
-    loading,
-    error,
+    schema: isCurrent ? state.schema : null,
+    error: isCurrent ? state.error : null,
+    loading: !isCurrent,
   };
+
 }

@@ -22,15 +22,25 @@ FORBIDDEN_OPERATIONS = (
     exp.Command,
 )
 
-ALLOWED_TABLES = {
+DEFAULT_ALLOWED_TABLES = {
     "customers",
     "orders",
     "products",
-    "order_items",
+    "order_items"
 }
-ALLOWED_SCHEMAS = {"public"}
 
-def validate_sql(sql):
+DEFAULT_ALLOWED_SCHEMAS = {"public"}
+
+def validate_sql(sql: str,
+    allowed_tables: set[str] | None = None,
+    allowed_schemas: set[str] | None = None,
+    ) -> tuple[bool, str]:
+    if allowed_tables is None:
+        allowed_tables = DEFAULT_ALLOWED_TABLES
+
+    if allowed_schemas is None:
+        allowed_schemas = DEFAULT_ALLOWED_SCHEMAS
+
     if not sql or not sql.strip():
         return False, "SQL query is empty"
 
@@ -103,12 +113,12 @@ def validate_sql(sql):
                     if source.catalog:
                         return False, "Catalog access is not allowed"
 
-                    if schema_name not in ALLOWED_SCHEMAS:
+                    if schema_name not in allowed_schemas:
                         return False, (
                             f"Schema {schema_name} is not allowed"
                         )
 
-                    if table_name not in ALLOWED_TABLES:
+                    if table_name not in allowed_tables:
                         return False, (
                             f"Table {table_name} is not allowed"
                         )

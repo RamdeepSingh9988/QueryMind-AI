@@ -4,6 +4,12 @@ from backend.sql_executor import execute_sql
 from backend.sql_corrector import correct_sql
 from backend.result_interpreter import interpret_results
 
+from backend.schema_discovery import get_full_schema
+
+from backend.database.connection_manager import (
+    connection_manager,
+)
+
 
 def enrich_result(result: dict) -> dict:
 
@@ -11,117 +17,145 @@ def enrich_result(result: dict) -> dict:
         return result
 
     try:
+
         interpretation = interpret_results(
             question=result["question"],
             sql=result["sql"],
             data=result["data"],
-            truncated=result.get("truncated", False)
+            truncated=result.get("truncated", False),
         )
 
         return {
             **result,
             "interpretation": interpretation.model_dump(),
-            "interpretation_status": "success"
+            "interpretation_status": "success",
         }
 
     except Exception:
+
         return {
             **result,
             "interpretation": None,
-            "interpretation_status": "error"
+            "interpretation_status": "error",
         }
 
 
+def process_question(
+    question: str,
+    connection_id: str = "demo",
+) -> dict:
 
-def process_question(question: str) -> dict:
+    # Step 1: Resolve database connection
 
-    # Step 1: Generate SQL
-    ai_response = generate_sql(question)
+    connection = connection_manager.get_connection(
+        connection_id
+    )
+
+    # Step 2: Discover schema once
+
+    schema = get_full_schema(connection)
+
+    # Shared request context
+
+    context = {
+        "question": question,
+        "connection_id": connection_id,
+    }
+
+    # Step 3: Generate SQL
+
+    ai_response = generate_sql(
+        question=question,
+        schema=schema,
+    )
 
     if ai_response.status != "success":
+
         return {
+            **context,
             "status": ai_response.status,
-            "question": question,
             "message": ai_response.message,
             "sql": None,
-            "data": []
+            "data": [],
         }
 
     if not ai_response.sql:
+
         return {
+            **context,
             "status": "error",
             "message": "AI did not generate SQL",
-            "data": []
+            "data": [],
         }
 
-    # Step 2: Execute initial SQL
-    result = execute_sql(ai_response.sql)
+    # Step 4: Validate and execute SQL
 
-    # Step 3: Check if correction is needed
+    result = execute_sql(
+        sql=ai_response.sql,
+        connection=connection,
+        schema=schema,
+    )
+
+    # Step 5: Self-correction
+
     if (
         result["status"] == "error"
         and result.get("retryable", False)
     ):
 
-        # Step 4: Ask AI to correct SQL
         corrected = correct_sql(
             question=question,
             failed_sql=ai_response.sql,
-            error_type=result["error_type"]
+            error_type=result["error_type"],
+            schema=schema,
         )
 
-        # Step 5: Check correction response
         if corrected.status != "success":
+
             return {
+                **context,
                 "status": corrected.status,
-                "question": question,
                 "message": corrected.message,
                 "sql": None,
                 "data": [],
-                "retry_count": 1
+                "retry_count": 1,
             }
 
         if not corrected.sql:
+
             return {
+                **context,
                 "status": "error",
                 "message": "SQL correction failed",
                 "data": [],
-                "retry_count": 1
+                "retry_count": 1,
             }
 
-        # Step 6: Validate and execute corrected SQL
-        corrected_result = execute_sql(corrected.sql)
+        # Step 6: Execute corrected SQL
+
+        corrected_result = execute_sql(
+            sql=corrected.sql,
+            connection=connection,
+            schema=schema,
+        )
 
         return enrich_result({
-        "question": question,
-        "original_sql": ai_response.sql,
-        "sql": corrected.sql,
-        "retry_count": 1,
-        "self_corrected": (
-            corrected_result["status"] == "success"
-        ),
-        **corrected_result
+            **context,
+            "original_sql": ai_response.sql,
+            "sql": corrected.sql,
+            "retry_count": 1,
+            "self_corrected": (
+                corrected_result["status"] == "success"
+            ),
+            **corrected_result,
         })
 
-    # Step 7: Return initial result
-    return enrich_result ({
-        "question": question,
+    # Step 7: Interpret successful results
+
+    return enrich_result({
+        **context,
         "sql": ai_response.sql,
         "retry_count": 0,
         "self_corrected": False,
-        **result
+        **result,
     })
-
-
-
-if __name__ == "__main__":
-
-    import json
-
-    result = process_question(
-        "Show total revenue for each product, "
-        "calculated as quantity multiplied by unit_price, "
-        "sorted from highest to lowest total revenue."
-    )
-
-    print(json.dumps(result, indent=2, default=str))

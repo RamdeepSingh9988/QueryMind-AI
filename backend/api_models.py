@@ -9,13 +9,20 @@ class QueryRequest(BaseModel):
 
     model_config = ConfigDict(
         str_strip_whitespace=True,
-        extra="forbid"
+        extra="forbid",
     )
 
     question: str = Field(
         min_length=3,
         max_length=2000,
-        description="Natural language database question"
+        description="Natural language database question",
+    )
+
+    connection_id: str = Field(
+        default="demo",
+        min_length=1,
+        max_length=100,
+        description="Selected database connection ID",
     )
 
 

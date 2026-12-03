@@ -193,3 +193,53 @@ def test_system_schema_rejected():
     assert valid is False
 
 
+
+def test_dynamic_allowed_table():
+
+    valid, message = validate_sql(
+        "SELECT * FROM employees",
+        allowed_tables={"employees", "departments"},
+    )
+
+    assert valid is True
+
+
+def test_dynamic_disallowed_table():
+
+    valid, message = validate_sql(
+        "SELECT * FROM customers",
+        allowed_tables={"employees", "departments"},
+    )
+
+    assert valid is False
+
+
+def test_dynamic_allowed_schema():
+
+    valid, message = validate_sql(
+        "SELECT * FROM hr.employees",
+        allowed_tables={"employees"},
+        allowed_schemas={"hr"},
+    )
+
+    assert valid is True
+
+
+def test_dynamic_empty_allowed_tables():
+
+    valid, message = validate_sql(
+        "SELECT * FROM customers",
+        allowed_tables=set(),
+    )
+
+    assert valid is False
+
+
+def test_dynamic_delete_rejected():
+
+    valid, message = validate_sql(
+        "DELETE FROM employees",
+        allowed_tables={"employees"},
+    )
+
+    assert valid is False

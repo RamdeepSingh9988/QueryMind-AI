@@ -1,17 +1,23 @@
-import os
 
-import psycopg
-from dotenv import load_dotenv
+from backend.database.connection import create_connection
 
-load_dotenv()
+from backend.database.models import DatabaseConnection
 
-def get_tables():
-    database_url = os.getenv("DATABASE_URL")
+from backend.database.connection_manager import (
+    connection_manager,
+)
 
-    if not database_url:
-        raise RuntimeError("DATABASE_URL is missing")
 
-    with psycopg.connect(database_url) as conn:
+def get_tables(
+    connection: DatabaseConnection | None = None,
+):
+
+    connection = connection or (
+        connection_manager.get_connection("demo")
+    )
+
+    with create_connection(connection) as conn:
+
         with conn.cursor() as cursor:
 
             cursor.execute("""
@@ -19,112 +25,129 @@ def get_tables():
                 FROM information_schema.tables
                 WHERE table_schema = 'public'
                 AND table_type = 'BASE TABLE'
-                ORDER BY table_name;
+                ORDER BY table_name
             """)
 
-            rows = cursor.fetchall()
+            return [
+                row["table_name"]
+                for row in cursor.fetchall()
+            ]
 
-            tables = [row[0] for row in rows]
 
-            return tables
+def get_columns(
+    table_name: str,
+    connection: DatabaseConnection | None = None,
+):
 
+    connection = connection or (
+        connection_manager.get_connection("demo")
+    )
 
-def get_columns(table_name):
-    database_url = os.getenv("DATABASE_URL")
+    with create_connection(connection) as conn:
 
-    if not database_url:
-        raise RuntimeError("DATABASE_URL is missing")
-
-    with psycopg.connect(database_url) as conn:
         with conn.cursor() as cursor:
 
-            cursor.execute("""
-                SELECT column_name, data_type
-                FROM information_schema.columns
-                WHERE table_schema = 'public'
-                  AND table_name = %s
-                ORDER BY ordinal_position;
-            """, (table_name,))
-
-            rows = cursor.fetchall()
-
-            columns = []
-
-            for row in rows:
-                columns.append({
-                    "name": row[0],
-                    "type": row[1]
-                })
-
-            return columns
-
-def get_database_schema():
-    tables = get_tables()
-
-    schema = {}
-
-    for table in tables:
-        columns = get_columns(table)
-
-        schema[table] = columns
-
-    return schema   
-
-
-
-def get_foreign_keys():
-    database_url = os.getenv("DATABASE_URL")
-
-    if not database_url:
-        raise RuntimeError("DATABASE_URL is missing")
-
-    with psycopg.connect(database_url) as conn:
-        with conn.cursor() as cursor:
             cursor.execute("""
                 SELECT
-                    tc.table_name,
-                    kcu.column_name,
-                    ccu.table_name AS foreign_table,
-                    ccu.column_name AS foreign_column
-                FROM information_schema.table_constraints AS tc
-                JOIN information_schema.key_column_usage AS kcu
-                    ON tc.constraint_name = kcu.constraint_name
-                    AND tc.constraint_schema = kcu.constraint_schema
-                JOIN information_schema.constraint_column_usage AS ccu
-                    ON tc.constraint_name = ccu.constraint_name
-                    AND tc.constraint_schema = ccu.constraint_schema
-                WHERE tc.constraint_type = 'FOREIGN KEY'
-                  AND tc.table_schema = 'public';
-            """)
+                    column_name AS name,
+                    data_type AS type
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                AND table_name = %s
+                ORDER BY ordinal_position
+            """, (table_name,))
 
-            rows = cursor.fetchall()
-
-            foreign_keys = []
-
-            for row in rows:
-                foreign_keys.append({
-                    "table": row[0],
-                    "column": row[1],
-                    "references_table": row[2],
-                    "references_column": row[3]
-                })
-
-            return foreign_keys
+            return cursor.fetchall()
 
 
-def get_full_schema():
-    tables = get_database_schema()
-    relationships = get_foreign_keys()
+def get_database_schema(
+    connection: DatabaseConnection | None = None,
+):
+
+    connection = connection or (
+        connection_manager.get_connection("demo")
+    )
+
+    tables = get_tables(connection)
 
     return {
-        "tables": tables,
-        "relationships": relationships
-    }        
+        table: get_columns(table, connection)
+        for table in tables
+    }
 
 
-if __name__ == "__main__":
-    import json
+def get_foreign_keys(
+    connection: DatabaseConnection | None = None,
+):
 
-    schema = get_full_schema()
+    connection = connection or (
+        connection_manager.get_connection("demo")
+    )
 
-    print(json.dumps(schema, indent=2))
+    with create_connection(connection) as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute("""
+                SELECT
+                    source_table.relname AS table,
+                    source_column.attname AS column,
+                    target_table.relname AS references_table,
+                    target_column.attname AS references_column
+
+                FROM pg_constraint AS constraint_info
+
+                JOIN pg_class AS source_table
+                    ON source_table.oid = constraint_info.conrelid
+
+                JOIN pg_class AS target_table
+                    ON target_table.oid = constraint_info.confrelid
+
+                JOIN pg_namespace AS source_schema
+                    ON source_schema.oid = source_table.relnamespace
+
+                JOIN pg_namespace AS target_schema
+                    ON target_schema.oid = target_table.relnamespace
+
+                CROSS JOIN LATERAL
+                    unnest(
+                        constraint_info.conkey,
+                        constraint_info.confkey
+                    ) AS keys(source_key, target_key)
+
+                JOIN pg_attribute AS source_column
+                    ON source_column.attrelid = source_table.oid
+                    AND source_column.attnum = keys.source_key
+
+                JOIN pg_attribute AS target_column
+                    ON target_column.attrelid = target_table.oid
+                    AND target_column.attnum = keys.target_key
+
+                WHERE constraint_info.contype = 'f'
+                    AND source_schema.nspname = 'public'
+                    AND target_schema.nspname = 'public'
+
+                    AND has_table_privilege(
+                        source_table.oid, 'SELECT'
+                    )
+
+                    AND has_table_privilege(
+                        target_table.oid, 'SELECT'
+                    )
+            """)
+
+            return cursor.fetchall()
+
+
+def get_full_schema(
+    connection: DatabaseConnection | None = None,
+):
+
+    connection = connection or (
+        connection_manager.get_connection("demo")
+    )
+
+    return {
+        "tables": get_database_schema(connection),
+        "relationships": get_foreign_keys(connection),
+    }
