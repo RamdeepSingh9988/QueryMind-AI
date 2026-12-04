@@ -1,3 +1,4 @@
+
 name: QueryMind AI CI
 
 on:
@@ -9,16 +10,58 @@ on:
     branches:
       - main
 
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  test-workflow:
+  backend-tests:
+    name: Backend Tests
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: querymind
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: querymind_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U querymind -d querymind_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://querymind:test_password@localhost:5432/querymind_test
+      OPENAI_API_KEY: test-api-key
+      ENABLE_CUSTOM_CONNECTIONS: "false"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Print welcome message
-        run: echo "QueryMind AI CI pipeline is working!"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
 
-      - name: Show project files
-        run: ls -la
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Initialize test database
+        run: |
+          python -m backend.setup_db
+          python -m backend.seed_db
+
+      - name: Run backend tests
+        run: python -m pytest -v
