@@ -28,7 +28,7 @@ export default function Sidebar({
 }: SidebarProps) {
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900 p-5 md:flex">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 mb-4">
         <BrainCircuit size={30} className="text-indigo-400" />
 
         <div>

@@ -50,7 +50,7 @@ export default function DatabaseExplorer({
   const tables = Object.entries(schema.tables);
 
   return (
-    <div>
+    <div className="my-4">
       <div className="flex items-center gap-2 text-sm">
         <Database size={17} />
         PostgreSQL
