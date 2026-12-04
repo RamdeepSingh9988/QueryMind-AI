@@ -1,4 +1,4 @@
-import { BrainCircuit, Database, Plus, Table2 } from "lucide-react";
+import { BrainCircuit, Plus } from "lucide-react";
 
 import DatabaseExplorer from "@/components/database/DatabaseExplorer";
 import QueryHistory from "@/components/history/QueryHistory";
@@ -16,8 +16,6 @@ interface SidebarProps {
   onNewQuery: () => void;
   databaseSelector: DatabaseSelectorProps;
 }
-
-const tables = ["customers", "products", "orders", "order_items"];
 
 export default function Sidebar({
   history,
