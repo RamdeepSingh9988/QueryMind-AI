@@ -1,0 +1,24 @@
+name: QueryMind AI CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test-workflow:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print welcome message
+        run: echo "QueryMind AI CI pipeline is working!"
+
+      - name: Show project files
+        run: ls -la
