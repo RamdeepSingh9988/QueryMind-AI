@@ -1,0 +1,51 @@
+name: Test AWS Connection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test-aws:
+    name: Test AWS OIDC and SSM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::847323758505:role/QueryMindGitHubDeployRole
+          aws-region: eu-central-1
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Execute remote command
+        id: remote
+        run: |
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "i-09b7e6505e3b73b54" \
+            --document-name "AWS-RunShellScript" \
+            --comment "QueryMind AWS connection test" \
+            --parameters '{"commands":["whoami","hostname","docker --version","cd /home/ubuntu/querymind-ai && docker compose ps"]}' \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "command_id=$COMMAND_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for remote command
+        run: |
+          aws ssm wait command-executed \
+            --command-id "${{ steps.remote.outputs.command_id }}" \
+            --instance-id "i-09b7e6505e3b73b54"
+
+      - name: Show remote command results
+        if: ${{ always() && steps.remote.outputs.command_id != '' }}
+        run: |
+          aws ssm get-command-invocation \
+            --command-id "${{ steps.remote.outputs.command_id }}" \
+            --instance-id "i-09b7e6505e3b73b54" \
+            --query '{Status:Status,Output:StandardOutputContent,Errors:StandardErrorContent}' \
+            --output json
