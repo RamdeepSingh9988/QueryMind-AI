@@ -167,7 +167,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           build-args: |
-            NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+            NEXT_PUBLIC_API_URL=/api
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
