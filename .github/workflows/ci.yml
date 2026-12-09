@@ -201,7 +201,7 @@ jobs:
             --instance-ids "i-09b7e6505e3b73b54" \
             --document-name "AWS-RunShellScript" \
             --comment "Deploy QueryMind AI" \
-            --parameters '{"commands":["sudo -H -u ubuntu bash -c \"cd /home/ubuntu/querymind-ai && export IMAGE_TAG=sha-${{ github.sha }} && docker compose pull && docker compose up -d --wait --wait-timeout 120 && docker compose ps\""]}' \
+            --parameters '{"commands":["sudo -H -u ubuntu bash -c \"cd /home/ubuntu/querymind-ai && export IMAGE_TAG=sha-${{ github.sha }} && docker compose pull --policy always && docker compose up -d --wait --wait-timeout 120 && docker compose ps\""]}' \
             --query "Command.CommandId" \
             --output text)
 
