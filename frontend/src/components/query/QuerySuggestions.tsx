@@ -41,7 +41,7 @@ export default function QuerySuggestions({
   disabled,
 }: QuerySuggestionsProps) {
   return (
-    <div>
+    <div className="mt-5">
       <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
         Try asking
       </h2>
